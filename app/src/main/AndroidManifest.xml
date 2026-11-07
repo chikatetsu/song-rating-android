@@ -36,7 +36,8 @@
             </intent-filter>
         </service>
 
-        <receiver android:name=".VoteReceiver" />
+        <receiver android:name=".intentreceiver.VoteReceiver" />
+        <receiver android:name=".intentreceiver.CancelReceiver" />
     </application>
 
 </manifest>

@@ -1,6 +1,11 @@
 package com.example.songrating.network
 
+import android.util.Log
 import com.example.songrating.BuildConfig
+import com.example.songrating.dto.SongStatusDto
+import com.example.songrating.exception.SongsNotFoundException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -62,31 +67,47 @@ object ApiService {
         }
     }
 
-    fun getStatusBetweenSongs(song1: String, song2: String): Result<String> {
-        return try {
-            val payload = JSONObject().apply {
-                put("first_song", song1)
-                put("second_song", song2)
+    suspend fun getStatusBetweenSongs(song1: String, song2: String): Result<SongStatusDto> {
+        return withContext(Dispatchers.IO) {
+            try {
+                val payload = JSONObject().apply {
+                    put("first_song", song1)
+                    put("second_song", song2)
+                }
+                val body = payload.toString().toRequestBody(JSON)
+
+                val request = Request.Builder()
+                    .url("${BuildConfig.API_URL}/status")
+                    .addHeader("Authorization", "Bearer ${BuildConfig.AUTH_TOKEN}")
+                    .post(body)
+                    .build()
+
+                ApiClient.client.newCall(request).execute().use { response ->
+                    when {
+                        response.code == 404 -> {
+                            Log.d("ApiService", response.toString())
+                            Result.failure(SongsNotFoundException(response.message))
+                        }
+                        !response.isSuccessful -> {
+                            val errorBody = response.body.string()
+                            Log.e("ApiService", "HTTP ${response.code}: $errorBody")
+                            Result.failure(Exception("HTTP ${response.code}: ${response.message}"))
+                        }
+                        else -> {
+                            val json = JSONObject(response.body.string())
+                            Log.d("ApiService", json.toString())
+                            Result.success(
+                                SongStatusDto(
+                                    message = json.optString("message", ""),
+                                    isCompared = json.optBoolean("is_compared", false)
+                                )
+                            )
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
             }
-
-            val body = payload.toString().toRequestBody(JSON)
-            val request = Request.Builder()
-                .url("${BuildConfig.API_URL}/rate")
-                .addHeader("Authorization", "Bearer ${BuildConfig.AUTH_TOKEN}")
-                .post(body)
-                .build()
-
-            val response = ApiClient.client.newCall(request).execute()
-            if (!response.isSuccessful) {
-                return Result.failure(Exception("HTTP ${response.code}: ${response.message}"))
-            }
-
-            val json = JSONObject(response.body.string())
-            val message = json.optString("response", "(no message)")
-            Result.success(message)
-        }
-        catch (e: Exception) {
-            Result.failure(e)
         }
     }
 }

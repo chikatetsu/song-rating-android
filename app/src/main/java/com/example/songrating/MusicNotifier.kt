@@ -6,6 +6,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
+import com.example.songrating.intentreceiver.CancelReceiver
+import com.example.songrating.intentreceiver.VoteReceiver
 
 object MusicNotifier {
     private const val CHANNEL_ID = "song_rating_channel"
@@ -27,13 +29,13 @@ object MusicNotifier {
 
         val upIntent = Intent(context, VoteReceiver::class.java).apply {
             action = "VOTE_UP"
-            putExtra("betterSong", currentSong)
-            putExtra("worseSong", lastSong)
+            putExtra("currentSong", currentSong)
+            putExtra("lastSong", lastSong)
         }
         val downIntent = Intent(context, VoteReceiver::class.java).apply {
             action = "VOTE_DOWN"
-            putExtra("betterSong", lastSong)
-            putExtra("worseSong", currentSong)
+            putExtra("currentSong", currentSong)
+            putExtra("lastSong", lastSong)
         }
 
         val upPending = PendingIntent.getBroadcast(
@@ -56,13 +58,25 @@ object MusicNotifier {
         manager.notify(NOTIFICATION_ID, notification)
     }
 
-    fun showSuccessNotification(context: Context, response: String) {
+    fun showSuccessNotification(context: Context, lastSong: String, currentSong: String, response: String) {
         val manager = getManager(context)
+
+        val cancelIntent = Intent(context, CancelReceiver::class.java).apply {
+            action = "CANCEL"
+            putExtra("lastSong", lastSong)
+            putExtra("currentSong", currentSong)
+        }
+
+        val cancel = PendingIntent.getBroadcast(
+            context, 2, cancelIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle("Le vote a été pris en compte")
             .setContentText(response)
+            .addAction(android.R.drawable.ic_menu_revert, "Annuler", cancel)
             .build()
 
         manager.notify(NOTIFICATION_ID, notification)
