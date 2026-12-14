@@ -8,7 +8,10 @@ import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import org.json.JSONArray
 
-class RankAdapter(private val ranks: JSONArray) : RecyclerView.Adapter<RankAdapter.RankViewHolder>() {
+class RankAdapter(
+    private val ranks: JSONArray,
+    private val onSongClick: (String) -> Unit
+) : RecyclerView.Adapter<RankAdapter.RankViewHolder>() {
 
     class RankViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val position: TextView = view.findViewById(R.id.rankPosition)
@@ -29,6 +32,8 @@ class RankAdapter(private val ranks: JSONArray) : RecyclerView.Adapter<RankAdapt
         val song = ranks.getJSONObject(position)
 
         val name = song.getString("name")
+        holder.itemView.setOnClickListener { onSongClick(name) }
+
         val score = song.getDouble("score")
         val oldRank = song.getInt("old_rank")
         val currentRank = position + 1

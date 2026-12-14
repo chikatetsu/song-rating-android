@@ -59,7 +59,11 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 result.onSuccess { receivedRanks ->
                     ranks = receivedRanks
-                    ranksRecyclerView.adapter = RankAdapter(ranks)
+                    ranksRecyclerView.adapter = RankAdapter(ranks) { songName ->
+                        val intent = Intent(this, SongActivity::class.java)
+                        intent.putExtra("song_name", songName)
+                        startActivity(intent)
+                    }
                 }.onFailure { error ->
                     Toast.makeText(
                         this,
@@ -73,14 +77,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun searchSong() {
         val query = searchEditText.text.toString().trim()
-
-        if (query.isEmpty()) {
-            return
-        }
-
-        if (ranks.length() == 0) {
-            return
-        }
+        if (query.isEmpty()) return
+        if (ranks.length() == 0) return
 
         val position = findBestMatch(query)
 
@@ -90,7 +88,6 @@ class MainActivity : AppCompatActivity() {
                 "Aucune musique trouvée",
                 Toast.LENGTH_SHORT
             ).show()
-
             return
         }
 
@@ -115,18 +112,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun findBestMatch(query: String): Int {
         val normalizedQuery = normalize(query)
-
-        if (normalizedQuery.isEmpty()) {
-            return -1
-        }
+        if (normalizedQuery.isEmpty()) return -1
 
         val queryTokens = normalizedQuery
             .split(" ")
             .filter { it.isNotEmpty() }
-
-        if (queryTokens.isEmpty()) {
-            return -1
-        }
+        if (queryTokens.isEmpty()) return -1
 
         var bestResult: SearchResult? = null
 
@@ -142,19 +133,16 @@ class MainActivity : AppCompatActivity() {
                 normalizedName
             )
 
-            if (score > 0.0 && (bestResult == null || score > bestResult.score)
-            ) {
+            if (score > 0.0 && (bestResult == null || score > bestResult.score)) {
                 bestResult = SearchResult(i, score)
             }
         }
 
         val minimumScore = 35.0
 
-        return if (bestResult != null && bestResult.score >= minimumScore) {
-            bestResult.position
-        } else {
-            -1
-        }
+        if (bestResult == null) return -1
+        if (bestResult.score < minimumScore) return -1
+        return bestResult.position
     }
 
     private fun calculateSearchScore(query: String, queryTokens: List<String>, song: String): Double {
@@ -174,7 +162,6 @@ class MainActivity : AppCompatActivity() {
         var exactTokenMatches = 0
 
         for (queryToken in queryTokens) {
-
             if (songTokens.any { it == queryToken }) {
                 exactTokenMatches++
                 score += 180.0
@@ -208,11 +195,7 @@ class MainActivity : AppCompatActivity() {
                     continue
                 }
 
-                val similarity = stringSimilarity(
-                    queryToken,
-                    songToken
-                )
-
+                val similarity = stringSimilarity(queryToken, songToken)
                 if (similarity > bestTokenSimilarity) {
                     bestTokenSimilarity = similarity
                 }
@@ -233,7 +216,6 @@ class MainActivity : AppCompatActivity() {
 
         if (queryTokens.size == 1) {
             val token = queryTokens[0]
-
             if (songTokens.any { it == token }) {
                 score += 250.0
             }
@@ -248,14 +230,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         val lengthDifference = kotlin.math.abs(a.length - b.length)
-
         if (lengthDifference > maxOf(2, a.length / 2)) {
             return 0.0
         }
 
         val distance = levenshteinDistance(a, b)
         val maxLength = maxOf(a.length, b.length)
-
         if (maxLength == 0) {
             return 1.0
         }
@@ -280,10 +260,8 @@ class MainActivity : AppCompatActivity() {
 
                 currentRow[j + 1] = minOf(insertCost, deleteCost, replaceCost)
             }
-
             previousRow = currentRow
         }
-
         return previousRow[b.length]
     }
 
